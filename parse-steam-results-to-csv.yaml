@@ -1,0 +1,27 @@
+ - name: "Parse results for {{ item.account_name }} into JSON String"
+   ansible.builtin.set_fact:
+    library_data_string: >-
+     {
+      {% set games = lookup('file', './output/' + current_timestamp.stdout + '-steam-libraries/json/' + item.account_name + '-library.json') | from_json %}
+      "account_name": "{{ item.account_name }}",
+      "account_profile_id": "{{ item.account_id }}",
+      "games": [
+       {% for game in games.response.games %}
+        {
+         "name": "{{ game.name }}",
+         "appid": "{{ game.appid }}"
+        }{% if not loop.last %},{% endif %}
+       {% endfor %}
+      ]
+     }
+ - name: "Parse results for {{ item.account_name }} from JSON String"
+   ansible.builtin.set_fact:
+    library_data: "{{ library_data_string | from_json }}"
+# - name: "Parse results for {{ item.account_name }} into Debug"
+#   ansible.builtin.debug:
+#    msg: "{{ library_data | type_debug }}"
+ - name: Output to CSV
+   ansible.builtin.lineinfile:
+    path: "./output/{{ current_timestamp.stdout }}-steam-libraries/{{ current_timestamp.stdout }}-steam-libraries.csv"
+    line: "{% for game in library_data.games %}{{ library_data.account_name }},{{ library_data.account_profile_id }},{{ game.appid }},{{ game.name }}{% if not loop.last %}{{ '\n' }}{% endif %}{% endfor %}"
+   changed_when: false

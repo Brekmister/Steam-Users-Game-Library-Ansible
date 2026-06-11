@@ -1,0 +1,41 @@
+ - name: Fetch libaries of steam users
+   hosts: localhost
+   vars:
+# Start adjusting Mandatory variables
+    api_key:
+    steam_account_csv:
+    timezone: 
+# End adjusting Mandatory variables
+   tasks:
+    - name: Get Current Date and Time
+      ansible.builtin.shell:
+       cmd: "{% if timezone is defined %}TZ={{ timezone }}{% endif %} date +%Y%m%d-%H%M%S"
+      register: current_timestamp
+    - name: Load Steam Account CSV
+      community.general.read_csv:
+       path: "{{ steam_account_csv }}"
+      register: steam_accounts
+    - name: Create output folder if it doesn't exist
+      ansible.builtin.file:
+       path: "./output/{{ current_timestamp.stdout }}-steam-libraries"
+       state: directory
+    - name: Create output folder if it doesn't exist (JSON)
+      ansible.builtin.file:
+       path: "./output/{{ current_timestamp.stdout }}-steam-libraries/json"
+       state: directory
+    - name: Fetch JSON of Libraries
+      ansible.builtin.uri:
+       url: "https://api.steampowered.com/IPlayerService/GetOwnedGames/v0001/?key={{ api_key }}&steamid={{ item.account_id }}&format=json&include_appinfo=true&include_played_free_games=true"
+       method: GET
+       return_content: no
+       timeout: 60
+       dest: "./output/{{ current_timestamp.stdout }}-steam-libraries/json/{{ item.account_name }}-library.json"
+      loop: "{{ steam_accounts.list }}"
+    - name: Output Columns to CSV
+      ansible.builtin.lineinfile:
+       path: "./output/{{ current_timestamp.stdout }}-steam-libraries/{{ current_timestamp.stdout }}-steam-libraries.csv"
+       line: "account_name,account_id,game_appid,game_name"
+       create: yes
+    - name: Loop through results and output data to CSV
+      ansible.builtin.include_tasks: parse-steam-results-to-csv.yaml
+      loop: "{{ steam_accounts.list }}"
